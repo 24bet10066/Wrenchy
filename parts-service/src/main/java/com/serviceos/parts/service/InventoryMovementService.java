@@ -43,7 +43,7 @@ public class InventoryMovementService {
                                             UUID referenceId,
                                             String recordedBy,
                                             String notes) {
-        SparePart part = sparePartRepository.findById(partId)
+        SparePart part = sparePartRepository.findByIdForUpdate(partId)
                 .orElseThrow(() -> new ResourceNotFoundException("SparePart", partId));
 
         int newStock = part.getCurrentStock() + quantity;
