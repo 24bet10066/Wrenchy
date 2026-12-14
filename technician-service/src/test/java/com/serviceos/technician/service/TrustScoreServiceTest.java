@@ -128,6 +128,7 @@ class TrustScoreServiceTest {
 
     @Test
     void highTrustScore_assignsHighCreditTier() {
+        technician.setCreditLimit(new BigDecimal("1000"));
         technician.setTotalPartsPurchased(new BigDecimal("50000"));
         technician.setTotalPartsPaid(new BigDecimal("50000"));
         technician.setPartsOrderCount(20);
@@ -142,11 +143,19 @@ class TrustScoreServiceTest {
     @Test
     void lowTrustScore_assignsFloorCreditTier() {
         // All zeros → score ~0.1 from tenure only
+        technician.setCreditLimit(new BigDecimal("1000"));
         technician.setOnboardedAt(Instant.now().minus(1, ChronoUnit.DAYS));
         trustScoreService.recompute(technician, false);
 
         assertThat(technician.getTrustScore().doubleValue()).isLessThan(0.40);
         assertThat(technician.getCreditLimit()).isEqualByComparingTo("500");
+    }
+
+    @Test
+    void recompute_doesNotEnableCreditForNewTechnician() {
+        trustScoreService.recompute(technician, false);
+
+        assertThat(technician.getCreditLimit()).isEqualByComparingTo("0");
     }
 
     @Test

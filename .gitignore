@@ -1,8 +1,7 @@
 # Build output
 target/
 dist/
-dist-final*/
-dist-launch/
+dist-*/
 node_modules/
 *.jar
 *.class
@@ -34,3 +33,9 @@ logs/
 ../BEST-IDEA/
 ../BUSINESS-VALIDATION.md
 ../GitHub/
+resume*
+*.tmp
+.~lock.*#
+mlops-forecasting/venv/
+mlops-forecasting/train_output.txt
+.DS_Store

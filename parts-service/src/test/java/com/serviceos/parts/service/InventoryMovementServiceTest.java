@@ -50,7 +50,7 @@ class InventoryMovementServiceTest {
         part.setMinStock(3);
         part.setBuyPrice(BigDecimal.valueOf(200));
 
-        given(sparePartRepository.findById(partId)).willReturn(Optional.of(part));
+        given(sparePartRepository.findByIdForUpdate(partId)).willReturn(Optional.of(part));
         given(sparePartRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
         given(movementRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
     }
@@ -121,7 +121,7 @@ class InventoryMovementServiceTest {
     @DisplayName("Unknown partId throws ResourceNotFoundException")
     void unknownPart_throwsNotFound() {
         UUID unknown = UUID.randomUUID();
-        given(sparePartRepository.findById(unknown)).willReturn(Optional.empty());
+        given(sparePartRepository.findByIdForUpdate(unknown)).willReturn(Optional.empty());
 
         assertThatThrownBy(() ->
                 service.recordMovement(unknown, "PURCHASE", 5, null, null, null, null))
