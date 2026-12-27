@@ -2,7 +2,11 @@
 
 Backend and operations platform built around the real workflows of **SK Electronics** (est. 1991, Banda, UP)—an appliance repair and spare-parts business handling ~80 monthly repair jobs, 4 field technicians, ~250 spare-part SKUs, and parts sales to ~200 freelance technicians.
 
-Live: `wrenchy.in`
+[Try the dispatch simulator](https://24bet10066.github.io/Wrenchy/)
+
+Change the workload or available technicians, then take a sample repair through completion and a revisit. The simulator uses rankings from the Java assignment engine and makes no real bookings.
+
+Customer site: `wrenchy.in`
 
 ## Architecture
 
