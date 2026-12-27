@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Wrenchy · Dispatch simulator</title>
+<link rel="stylesheet" href="style.css"><script defer src="scenarios.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<strong class="brand"><svg aria-hidden="true" viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="10" fill="#ff7847"/><path d="M6 11l6 14 6-11 6 11 6-14" fill="none" stroke="#221f22" stroke-width="3.5" stroke-linejoin="round"/></svg>Wrenchy</strong>
+<a href="https://github.com/24bet10066/Wrenchy">Java source ↗</a></div></header>
+<main class="wrap">
+<div class="bar intro"><div><div class="caps">FIELD SERVICE &nbsp; / &nbsp; INTERACTIVE DEMO</div><h1>Dispatch simulator</h1>
+<p>Choose a repair, compare available technicians and move a sample job through its workflow.</p></div><button id="reset">Reset demo</button></div>
+<noscript>Enable JavaScript to run this simulator.</noscript>
+<div class="layout">
+<section class="panel">
+<div class="bar"><h2>Repair request</h2><span class="tag">Synthetic data</span></div>
+<div class="choices"><label>Appliance<select id="type"><option value="AC">Air conditioner</option><option value="FRIDGE">Refrigerator</option><option value="WM">Washing machine</option><option value="GEYSER">Geyser</option><option value="RO">Water purifier</option><option value="MICROWAVE">Microwave</option></select></label>
+<label>Team workload<select id="shift"><option value="0">Morning</option><option value="1">Afternoon</option><option value="2">Evenly loaded</option></select></label></div>
+<div class="recommend" aria-live="polite"><div class="caps" id="kicker">RECOMMENDED</div><h2 id="name"></h2><p id="why"></p></div>
+<div class="bar"><h2>Team</h2><small>Toggle availability to rerank</small></div>
+<div id="roster"></div>
+<details><summary>How are candidates ranked?</summary>
+<p>Skill contributes 50 points for a direct match or 25 for related work. Availability contributes 30 divided by active jobs plus one. Trust contributes 20% of the technician’s trust score. Unrelated skills are excluded.</p>
+<a href="https://github.com/24bet10066/Wrenchy/blob/main/job-service/src/main/java/com/serviceos/job/service/AssignmentEngine.java">AssignmentEngine.java ↗</a></details></section>
+<section class="panel workflow">
+<div class="bar"><h2>Job progress</h2><span id="status" class="tag"></span></div>
+<div id="timeline" aria-live="polite"></div>
+<div id="actions"></div>
+<p class="helper">The next actions follow the Java state machine. Completed repairs can reopen for a revisit.</p>
+<a href="https://github.com/24bet10066/Wrenchy/blob/main/shared-lib/src/main/java/com/serviceos/shared/enums/JobStatus.java">JobStatus.java ↗</a></section>
+</div>
+<footer>Browser simulation using precomputed Java rankings and allowed transitions. No customer records, real bookings or notifications. Reload to clear this session.</footer>
+</main>
+</body></html>
