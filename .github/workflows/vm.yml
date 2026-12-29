@@ -1,0 +1,55 @@
+name: ARM64 booking check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, fix/service-health-checks]
+    paths: ['compose.vm.yml', '.github/workflows/vm.yml', 'scripts/init-databases.sql', '*/src/main/**', '**/pom.xml']
+permissions:
+  contents: read
+jobs:
+  booking:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: wrenchycheck
+      COMPOSE_FILE: compose.vm.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Package the services
+        run: mvn -B -ntp clean package -DskipTests
+      - name: Start the private stack
+        run: |
+          umask 077
+          printf 'JWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 48)" "$(openssl rand -hex 32)" > .env
+          docker compose up -d --wait --wait-timeout 360
+      - name: Check a synthetic repair request through the gateway and verify storage
+        run: |
+          reply=$(curl -fsS --max-time 30 http://127.0.0.1:8080/public \
+            -H 'Content-Type: application/json' \
+            -d '{"customerName":"CI check","customerPhone":"9000000000","applianceType":"AC","area":"Test","issueDescription":"No cooling","source":"CI"}')
+          id=$(jq -er 'select(.success == true) | .data.bookingId' <<< "$reply")
+          [[ $id =~ ^[0-9a-f-]{36}$ ]]
+          check_job() {
+            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d serviceos_jobs -Atc \
+              "SELECT status FROM jobs WHERE id='$id' AND source='CI'" | grep -Fx 'REQUESTED'
+          }
+          check_job
+          docker compose up -d --wait --wait-timeout 180 --force-recreate --no-deps job-service
+          check_job
+          echo 'Booking accepted and persisted across job-service replacement'
+      - name: Show service state and startup diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=180 | grep -E '^[^|]+\| (Caused by:|.*ERROR |.*APPLICATION FAILED|Description:|Action:|.*FATAL|.*Exception:)' | tail -60 || true
+      - name: Remove only the temporary CI project
+        if: always()
+        run: docker compose down -v
+

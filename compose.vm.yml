@@ -1,0 +1,182 @@
+# Private VM stack. Build the jars first with Java 21 and mvn clean package.
+# The only host listener is the gateway on loopback. No SMS or payment keys.
+name: wrenchy
+x-service: &service
+  image: eclipse-temurin:21-jre-alpine
+  user: "10001:10001"
+  command: ["java", "-jar", "/app.jar"]
+  restart: unless-stopped
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    kafka: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$$SERVER_PORT/actuator/health | grep -q 'UP'"]
+    interval: 10s
+    timeout: 5s
+    start_period: 150s
+    retries: 8
+
+x-common: &common
+  JWT_SECRET: ${JWT_SECRET:?Set a unique Wrenchy JWT_SECRET}
+  JAVA_TOOL_OPTIONS: -Xms48m -Xmx320m -XX:ActiveProcessorCount=2
+  KAFKA_BOOTSTRAP: kafka:9092
+  REDIS_URL: redis://redis:6379
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+  LOGGING_LEVEL_COM_SERVICEOS: INFO
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health
+  SERVICES_JOB_URL: http://job-service:8082
+  SERVICES_PARTS_URL: http://parts-service:8083
+  SERVICES_TECHNICIAN_URL: http://technician-service:8085
+  SERVICES_AUTH_URL: http://auth-service:8081
+  SERVICES_CUSTOMER_URL: http://customer-service:8084
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/setup.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - cache:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - broker:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 20s
+      timeout: 15s
+      retries: 10
+
+  api-gateway:
+    <<: *service
+    volumes:
+      - ./api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8080"
+      AUTH_SERVICE_URI: http://auth-service:8081
+      JOB_SERVICE_URI: http://job-service:8082
+      PARTS_SERVICE_URI: http://parts-service:8083
+      CUSTOMER_SERVICE_URI: http://customer-service:8084
+      TECHNICIAN_SERVICE_URI: http://technician-service:8085
+      PAYMENT_SERVICE_URI: http://payment-service:8087
+      ANALYTICS_SERVICE_URI: http://analytics-service:8088
+      CORS_ALLOWED_ORIGINS: ${FRONTEND_URL:-https://wrenchy.in}
+    ports: ["127.0.0.1:8080:8080"]
+
+  auth-service:
+    <<: *service
+    volumes:
+      - ./auth-service/target/auth-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8081"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_auth
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+  job-service:
+    <<: *service
+    volumes:
+      - ./job-service/target/job-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8082"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_jobs
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+  parts-service:
+    <<: *service
+    volumes:
+      - ./parts-service/target/parts-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8083"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_parts
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+  customer-service:
+    <<: *service
+    volumes:
+      - ./customer-service/target/customer-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8084"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_customers
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+  technician-service:
+    <<: *service
+    volumes:
+      - ./technician-service/target/technician-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8085"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_technicians
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+  notification-service:
+    <<: *service
+    volumes:
+      - ./notification-service/target/notification-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8086"
+      ADMIN_ALERT_PHONES: ""
+
+  payment-service:
+    <<: *service
+    volumes:
+      - ./payment-service/target/payment-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8087"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_payments
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+  analytics-service:
+    <<: *service
+    volumes:
+      - ./analytics-service/target/analytics-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *common
+      SERVER_PORT: "8088"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/serviceos_analytics
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+volumes:
+  db:
+  cache:
+  broker:
