@@ -21,6 +21,24 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate deployment files
+        run: |
+          docker compose config --quiet
+          bash -n health-check.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          expected = []
+          for config in Path('.').glob('*/src/main/resources/application.yml'):
+              port = re.search(r'^  port: (\d+)$', config.read_text(), re.MULTILINE)
+              if port:
+                  expected.append((port[1], config.parents[3].name))
+          checked = re.findall(r'"(\d+):([a-z-]+)"', Path('health-check.sh').read_text())
+          if not expected or sorted(checked) != sorted(expected):
+              raise SystemExit(f'Health check mismatch. Expected {expected}, found {checked}')
+          print(f'Checked service names and ports for {len(expected)} services')
+          PY
+
       - id: filter
         uses: dorny/paths-filter@v3
         with:
@@ -76,18 +94,3 @@ jobs:
             **/target/surefire-reports/
             **/target/failsafe-reports/
           if-no-files-found: ignore
-
-  deploy:
-    name: deploy to Railway
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to Railway
-        run: |
-          echo "Railway multi-service deployment requires manual trigger from Railway dashboard"
-          echo "Or use Railway CLI per-service after setting RAILWAY_TOKEN:"
-          echo "  railway up --service auth-service"
-          echo "  railway up --service job-service"
-          echo "  (etc for each service)"
-          echo "Auto-deploy is best configured in Railway dashboard via GitHub integration."
