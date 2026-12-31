@@ -1,6 +1,8 @@
 name: ARM64 booking check
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '37 1 * * 2'  # Tuesdays, 07:07 IST
   push:
     branches: [main, fix/service-health-checks]
     paths: ['compose.vm.yml', '.github/workflows/vm.yml', 'scripts/init-databases.sql', '*/src/main/**', '**/pom.xml']
@@ -52,4 +54,3 @@ jobs:
       - name: Remove only the temporary CI project
         if: always()
         run: docker compose down -v
-
