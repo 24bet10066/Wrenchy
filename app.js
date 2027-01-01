@@ -18,10 +18,14 @@ function render(){
   const shift=+$('shift').value, appliance=$('type').value,team=profiles[shift];
   const ranking=rankings[shift][appliance],best=ranking.find(i=>available.has(i));
   const target=canAssign?best:assigned;
-  const points=i=>(team[i].skills.includes(appliance)?50:25)+30/(team[i].jobs+1)+.2*team[i].trust;
+  const skill=i=>team[i].skills.includes(appliance)?50:25;
+  const workload=i=>30/(team[i].jobs+1);
+  const trust=i=>team[i].trust/5;
+  const points=i=>skill(i)+workload(i)+trust(i);
   $('status').textContent=labels[state];
   $('kicker').textContent=canAssign?'RECOMMENDED':state==='CANCELLED'?'CANCELLED':'ASSIGNED TECHNICIAN';
   $('name').textContent=target==null?'No technician selected':names[target]+' · '+points(target).toFixed(1)+' / 100';
+  $('score').textContent=target==null?'':skill(target)+' skill + '+workload(target).toFixed(1)+' workload + '+trust(target).toFixed(1)+' trust';
   if(target!=null){
     const t=team[target];
     $('why').textContent=(t.skills.includes(appliance)?'Direct':'Related')+' skill match · '+t.jobs+' active jobs · '+t.trust+'/100 trust';
