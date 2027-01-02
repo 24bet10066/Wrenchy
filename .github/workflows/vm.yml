@@ -3,9 +3,11 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '37 1 * * 2'  # Tuesdays, 07:07 IST
+  pull_request:
+    paths: ['compose.vm.yml', '.github/workflows/vm.yml', 'scripts/init-databases.sql', 'scripts/check-repair.sh', '*/src/main/**', '**/pom.xml']
   push:
-    branches: [main, fix/service-health-checks]
-    paths: ['compose.vm.yml', '.github/workflows/vm.yml', 'scripts/init-databases.sql', '*/src/main/**', '**/pom.xml']
+    branches: [main]
+    paths: ['compose.vm.yml', '.github/workflows/vm.yml', 'scripts/init-databases.sql', 'scripts/check-repair.sh', '*/src/main/**', '**/pom.xml']
 permissions:
   contents: read
 jobs:
@@ -14,9 +16,9 @@ jobs:
     timeout-minutes: 15
     env:
       COMPOSE_PROJECT_NAME: wrenchycheck
-      COMPOSE_FILE: compose.vm.yml
+      COMPOSE_FILE: compose.vm.yml:check-ports.yml
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -30,6 +32,13 @@ jobs:
         run: |
           umask 077
           printf 'JWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 48)" "$(openssl rand -hex 32)" > .env
+          cat > check-ports.yml <<'YAML'
+          services:
+            technician-service:
+              ports: ["127.0.0.1:0:8085"]
+            parts-service:
+              ports: ["127.0.0.1:0:8083"]
+          YAML
           docker compose up -d --wait --wait-timeout 360
       - name: Check a synthetic repair request through the gateway and verify storage
         run: |
@@ -43,6 +52,7 @@ jobs:
               "SELECT status FROM jobs WHERE id='$id' AND source='CI'" | grep -Fx 'REQUESTED'
           }
           check_job
+          bash scripts/check-repair.sh "$id"
           docker compose up -d --wait --wait-timeout 180 --force-recreate --no-deps job-service
           check_job
           echo 'Booking accepted and persisted across job-service replacement'

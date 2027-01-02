@@ -58,6 +58,27 @@ class TechnicianServiceTest {
     }
 
     @Test
+    void dispatchAndCountExcludeSuspendedInactiveAndUnapprovedTechnicians() {
+        Technician suspended = new Technician();
+        suspended.setApproved(true);
+        suspended.setActive(true);
+        suspended.setStatus("SUSPENDED");
+        Technician inactive = new Technician();
+        inactive.setApproved(true);
+        inactive.setActive(true);
+        inactive.setStatus("INACTIVE");
+        Technician pending = new Technician();
+        pending.setActive(true);
+        pending.setStatus("ACTIVE");
+        var candidates = List.of(suspended, technician, pending, inactive);
+        when(technicianRepository.findActiveBySkill("AC")).thenReturn(candidates);
+        when(technicianRepository.findAll()).thenReturn(candidates);
+
+        assertThat(technicianService.findAvailableBySkill("AC")).containsExactly(technician);
+        assertThat(technicianService.countActiveApproved()).isEqualTo(1);
+    }
+
+    @Test
     void create_savesAndReturnsResponse() {
         when(technicianRepository.save(any())).thenAnswer(inv -> {
             Technician t = inv.getArgument(0);

@@ -32,7 +32,6 @@ public class InternalTechnicianController {
             @RequestParam("applianceType") String applianceType) {
         List<Technician> techs = technicianService.findAvailableBySkill(applianceType);
         List<AvailableTechnicianResponse> result = techs.stream()
-                .filter(Technician::isApproved)
                 .map(t -> {
                     List<ApplianceType> skills = t.getSkills().stream()
                             .map(ApplianceType::valueOf).toList();

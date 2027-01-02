@@ -28,7 +28,7 @@ public interface TechnicianRepository extends JpaRepository<Technician, UUID> {
     Page<Technician> search(@Param("q") String q, Pageable pageable);
 
     // Find technicians with a given skill (JSON array contains check via native query)
-    @Query(value = "SELECT * FROM technicians WHERE active = true AND jsonb_exists(skills::jsonb, :skill)",
+    @Query(value = "SELECT * FROM technicians WHERE active = true AND jsonb_exists(CAST(skills AS jsonb), :skill)",
            nativeQuery = true)
     List<Technician> findActiveBySkill(@Param("skill") String skill);
 

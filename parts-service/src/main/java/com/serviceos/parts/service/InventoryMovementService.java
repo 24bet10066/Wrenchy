@@ -43,9 +43,28 @@ public class InventoryMovementService {
                                             UUID referenceId,
                                             String recordedBy,
                                             String notes) {
-        SparePart part = sparePartRepository.findByIdForUpdate(partId)
-                .orElseThrow(() -> new ResourceNotFoundException("SparePart", partId));
+        return recordLocked(lockPart(partId), movementType, quantity, unitPrice, referenceId, recordedBy, notes);
+    }
 
+    // The internal API enters here without a caller transaction. Read the price and
+    // the remaining quantity from the same locked row before writing the ledger.
+    @Transactional
+    public InventoryMovement reserveForJob(UUID partId, UUID jobId, int quantity) {
+        if (quantity < 1) throw new IllegalArgumentException("Reservation quantity must be positive");
+        SparePart part = lockPart(partId);
+        if (!part.isActive()) throw new ResourceNotFoundException("SparePart", partId);
+        return recordLocked(part, "JOB_USE", -quantity, part.getInternalPrice(),
+                jobId, "job-service", "Reserved for job " + jobId);
+    }
+
+    private SparePart lockPart(UUID partId) {
+        return sparePartRepository.findByIdForUpdate(partId)
+                .orElseThrow(() -> new ResourceNotFoundException("SparePart", partId));
+    }
+
+    private InventoryMovement recordLocked(SparePart part, String movementType, int quantity,
+                                           BigDecimal unitPrice, UUID referenceId, String recordedBy, String notes) {
+        UUID partId = part.getId();
         int newStock = part.getCurrentStock() + quantity;
         if (newStock < 0) {
             throw new InsufficientStockException(
