@@ -17,6 +17,8 @@ See the [dispatch scoring](job-service/src/main/java/com/serviceos/job/service/A
 
 A clean ARM64 install exposed a missing completion photo column in the jobs database. [Migration V6](job-service/src/main/resources/db/migration/V6__add_completion_photo_url.sql) adds it without requiring a photo for older jobs. The [booking check](.github/workflows/vm.yml) now starts nine services, submits a synthetic repair through the private gateway and checks PostgreSQL again after replacing the job service.
 
+The [repair check](scripts/check-repair.sh) sends two requests for the last compressor. One should succeed and the other should return HTTP 422. The database must show zero stock and one ledger entry at the internal price. The check also verifies that a suspended technician, an unapproved technician and one with the wrong skill stay out of the AC dispatch list. It repeats both reads after replacing the services. All fixtures and test ports belong to the disposable CI stack.
+
 The browser check runs daily at 08:11 IST. The disposable booking stack runs on Tuesdays at 07:07 IST and on relevant code changes. These checks do not test live payments, SMS delivery or customer traffic.
 
 ## Architecture

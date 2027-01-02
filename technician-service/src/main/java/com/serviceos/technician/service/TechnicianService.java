@@ -96,7 +96,13 @@ public class TechnicianService {
 
     @Transactional(readOnly = true)
     public List<Technician> findAvailableBySkill(String applianceType) {
-        return technicianRepository.findActiveBySkill(applianceType);
+        return technicianRepository.findActiveBySkill(applianceType).stream()
+                .filter(TechnicianService::canDispatch)
+                .toList();
+    }
+
+    private static boolean canDispatch(Technician technician) {
+        return technician.isActive() && technician.isApproved() && "ACTIVE".equals(technician.getStatus());
     }
 
     // -------------------------------------------------------------------------
@@ -110,7 +116,7 @@ public class TechnicianService {
 
     public int countActiveApproved() {
         return (int) technicianRepository.findAll().stream()
-                .filter(t -> t.isActive() && t.isApproved())
+                .filter(TechnicianService::canDispatch)
                 .count();
     }
 

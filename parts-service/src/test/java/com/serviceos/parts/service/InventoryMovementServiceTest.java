@@ -56,6 +56,36 @@ class InventoryMovementServiceTest {
     }
 
     @Test
+    void lastUnitIsRecordedOnceAtTheLockedPrice() {
+        UUID job = UUID.randomUUID();
+        part.setCurrentStock(1);
+        part.setInternalPrice(new BigDecimal("315.25"));
+
+        InventoryMovement sale = service.reserveForJob(partId, job, 1);
+        assertThat(sale.getReferenceId()).isEqualTo(job);
+        assertThat(sale.getMovementType()).isEqualTo("JOB_USE");
+        assertThat(sale.getQuantity()).isEqualTo(-1);
+        assertThat(sale.getTotalValue()).isEqualByComparingTo("315.25");
+        assertThat(sale.getStockAfter()).isZero();
+        assertThatThrownBy(() -> service.reserveForJob(partId, UUID.randomUUID(), 1))
+                .isInstanceOf(InsufficientStockException.class);
+        verify(sparePartRepository, times(2)).findByIdForUpdate(partId);
+        verify(movementRepository, times(1)).save(any());
+        assertThat(part.getCurrentStock()).isZero();
+    }
+
+    @Test
+    void inactivePartAndNegativeReservationCannotChangeStock() {
+        assertThatThrownBy(() -> service.reserveForJob(partId, UUID.randomUUID(), -1))
+                .isInstanceOf(IllegalArgumentException.class);
+        part.setActive(false);
+        assertThatThrownBy(() -> service.reserveForJob(partId, UUID.randomUUID(), 1))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(part.getCurrentStock()).isEqualTo(10);
+        verifyNoInteractions(movementRepository, eventPublisher);
+    }
+
+    @Test
     @DisplayName("Stock-in movement increases currentStock and saves movement")
     void stockIn_increasesStock() {
         service.recordMovement(partId, "PURCHASE", 5, BigDecimal.valueOf(200), null, "admin", null);

@@ -45,12 +45,7 @@ public class InternalPartsController {
     @PostMapping("/reserve")
     @Operation(summary = "Reserve stock for a job (deducts from stock)")
     public ResponseEntity<ApiResponse<String>> reserve(@RequestBody @Valid ReserveStockRequest req) {
-        // Stock is deducted immediately on reservation; type = JOB_USE
-        movementService.recordMovement(
-                req.partId(), "JOB_USE", -req.quantity(),
-                partsService.requirePart(req.partId()).getInternalPrice(),
-                req.jobId(), "job-service", "Reserved for job " + req.jobId()
-        );
+        movementService.reserveForJob(req.partId(), req.jobId(), req.quantity());
         return ResponseEntity.ok(ApiResponse.ok("reserved", "Stock reserved for job"));
     }
 
